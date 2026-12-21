@@ -1,10 +1,10 @@
 @echo off
-rem Opens the Server Onboarding Academy (Compute Beginner, levels B0 to B11) offline
+rem Opens the Server Onboarding Academy (levels B0 to B11, then the final simulation) offline
 rem in an app-style window sized for a 14-inch monitor.
-rem The whole Academy is the single file index.html. Keep it in the same folder as this launcher.
+rem The Academy is index.html plus simulation.html. Keep both in the same folder as this launcher.
 set "F=%~dp0index.html"
 if not exist "%F%" (
-  echo index.html not found next to Start-Academy.bat. Keep index.html and Start-Academy.bat in the same folder.
+  echo index.html not found next to Start-Academy.bat. Keep index.html, simulation.html and Start-Academy.bat in the same folder.
   pause
   exit /b 1
 )
