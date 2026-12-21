@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rack and Stack Simulator</title>
+<title>Final Mission: Rack and Stack Simulator</title>
 <style>
 :root{--bg:#f4f6fa;--sf:#fff;--tx:#1b2433;--mu:#5b667a;--ac:#2f5fd0;--ok:#1e8e4e;--bd:#d9dfeb}
 *{box-sizing:border-box;font-style:normal}
@@ -34,30 +34,36 @@ pre{background:#0f172a;color:#86efac;border-radius:10px;padding:10px;font:12px/1
 #mod{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);align-items:center;justify-content:center;z-index:10}
 #mod .box{background:#fff;color:#1b2433;border-radius:16px;padding:20px 22px;width:min(440px,92vw)}
 #mod input{width:100%;padding:11px 12px;font:inherit;border:1.5px solid #cbd5e1;border-radius:10px;margin:8px 0;color:#1b2433;background:#fff}
+#cm{display:none;position:fixed;inset:0;background:rgba(15,23,42,.6);align-items:center;justify-content:center;z-index:14}
+#cm .box{background:#fff;color:#1b2433;border-radius:16px;padding:16px 20px;width:min(900px,96vw);max-height:94vh;overflow:auto}
+#cm canvas{width:100%;height:auto;border:1px solid #d9dfeb;border-radius:8px;margin:8px 0;display:block}
+#cm input{width:100%;padding:11px 12px;font:inherit;border:1.5px solid #cbd5e1;border-radius:10px;margin:8px 0;color:#1b2433;background:#fff}
+@media print{body>*:not(#cm){display:none!important}#cm{position:static;background:none;display:block!important}#cm .box>*:not(canvas){display:none}#cm .box{box-shadow:none;padding:0}}
 </style>
 </head>
 <body>
 <main>
-<h1>🖥️ Rack and Stack Simulator: install the Dell PowerEdge R760</h1>
-<p class="mu"><a href="./Training.html">← Back to Server Onboarding Training</a> &nbsp;|&nbsp; <a href="./index.html">Basics Academy</a> &nbsp;|&nbsp; <a href="#" onclick="return restartSim()">🔄 Restart simulator</a></p>
-<div class="wrap"><div><svg id="sv" viewBox="0 0 800 700"></svg><p class="mu">Click to act. Orange ring = selected port. Rear drawing is a simplified R760 layout: always confirm against the actual chassis.</p></div><div class="card" id="ui"></div></div>
+<h1>🖥️ Rack and Stack Simulator: install a production-class bare-metal server (simulated)</h1>
+<p class="mu"><a href="./index.html">← Back to the Academy</a> &nbsp;|&nbsp; <a href="#" onclick="return restartSim()">🔄 Restart simulator</a></p>
+<div class="wrap"><div><svg id="sv" viewBox="0 0 800 700"></svg><p class="mu">Click to act. Orange ring = selected port. Rear drawing is a simplified, vendor-neutral rack-server layout: always confirm against the actual chassis.</p></div><div class="card" id="ui"></div></div>
 </main>
 <div id="toast"></div>
 <div id="wm"><div class="box" id="wbx"></div></div>
 <div id="mod"><div class="box"><h3>Label this cable</h3><div class="mu" id="mt"></div><input id="mi" maxlength="60" onkeydown="if(event.key=='Enter')saveLab()"><div class="mu">Good labels name both ends: server and port, then device and port.</div><button class="b" onclick="saveLab()">Save label</button><button class="b g" onclick="closeLab()">Cancel</button></div></div>
+<div id="cm"><div class="box"><h3>🎓 Your certificate</h3><div class="mu">Enter your name as it should appear, then download the picture.</div><input id="cn" maxlength="40" placeholder="Your full name" oninput="drawCert()"><canvas id="cv" width="1200" height="850"></canvas><div><button class="b" onclick="dlCert()">⬇ Download certificate (PNG)</button><button class="b g" onclick="window.print()">🖨 Print</button><button class="b g" onclick="closeCert()">Close</button></div></div></div>
 <script>
 var U=44,TOP=40,RX=90,RW=600,LO=6,HI=11,NU=14;
 var DEV=[[1,1,"Management switch","mg"],[2,1,"Switch-A (production)","sa"],[3,1,"Switch-B (production)","sb"],[4,1,"FC switch A","fa"],[5,1,"FC switch B","fb"],[12,2,"SAN storage array","sn"]];
 var SP={psu1:[50,52],psu2:[506,52],hba1:[130,25],hba2:[165,25],nic1:[190,62],nic2:[225,62],idrac:[270,62]};
-var SN={psu1:"PSU1",psu2:"PSU2",idrac:"iDRAC",nic1:"NIC1",nic2:"NIC2",hba1:"HBA1",hba2:"HBA2"};
+var SN={psu1:"PSU1",psu2:"PSU2",idrac:"BMC",nic1:"NIC1",nic2:"NIC2",hba1:"HBA1",hba2:"HBA2"};
 SN["sn.0"]="CtlA-0";SN["sn.1"]="CtlA-1";SN["sn.2"]="CtlB-0";SN["sn.3"]="CtlB-1";
 var AP=[360,420,520,580],TN={p:"power",e:"Ethernet",f:"Fibre Channel"};
 var SHORT={mg:"MGMT",sa:"SW-A",sb:"SW-B",fa:"FC-A",fb:"FC-B"};
 var TY={psu1:"p",psu2:"p",idrac:"e",nic1:"e",nic2:"e",hba1:"f",hba2:"f"},COL={p:"#111827",e:"#2563eb",f:"#0d9488"};
 var STG=["Rack the server","Connect A/B power","Connect server network and HBAs","Connect the storage array","Label every cable","Fit blanking panels","Power on and test power","Zone and present storage"];
-var HINT=["Click a green slot to mount the 2U server. Heavy servers go LOW in the rack: weight, and hot air collects at the top.","Plug PSU1 into PDU-A (left strip) and PSU2 into PDU-B (right strip). Click the PSU socket, then an outlet.","iDRAC goes to the management switch. NIC1 and NIC2 go to different production switches. HBA1 and HBA2 go to different FC switches.","Connect the SAN array: each controller needs one link to FC switch A and one to FC switch B. Click an array port, then an FC switch port.","Each cable has a number badge. Click a badge, or use the list on the right, to label it. Name both ends.","Blanking panels go on the FRONT of the rack. Click every orange open slot, above, below and around the server.","Power on, then simulate losing feed A and feed B. A correct build survives both.","Work down the buttons: check HBA logins, zone each fabric, create and mask the LUN, rescan paths, then fail each fabric and confirm storage stays online."];
+var HINT=["Click a green slot to mount the 2U server. Heavy servers go LOW in the rack: weight, and hot air collects at the top.","Plug PSU1 into PDU-A (left strip) and PSU2 into PDU-B (right strip). Click the PSU socket, then an outlet.","BMC goes to the management switch. NIC1 and NIC2 go to different production switches. HBA1 and HBA2 go to different FC switches.","Connect the SAN array: each controller needs one link to FC switch A and one to FC switch B. Click an array port, then an FC switch port.","Each cable has a number badge. Click a badge, or use the list on the right, to label it. Name both ends.","Blanking panels go on the FRONT of the rack. Click every orange open slot, above, below and around the server.","Power on, then simulate losing feed A and feed B. A correct build survives both.","Work down the buttons: check HBA logins, zone each fabric, create and mask the LUN, rescan paths, then fail each fabric and confirm storage stays online."];
 var st,T,hist=[],mlog=[],insp=false;
-function init(){hist=[];mlog=[];insp=false;st={warned:{},s:0,slot:0,cab:[],pan:[],on:false,fail:null,tested:{},sel:null,fin:false,con:"",edit:-1,ff:null,zone:{},lun:false,scanned:false,tf:{}};draw();ui();}
+function init(){hist=[];mlog=[];insp=false;certAuto=false;st={warned:{},s:0,slot:0,cab:[],pan:[],on:false,fail:null,tested:{},sel:null,fin:false,con:"",edit:-1,ff:null,zone:{},lun:false,scanned:false,tf:{}};draw();ui();}
 function Y(u){return TOP+(u-1)*U}
 function toast(m){T=document.getElementById("toast");T.textContent=m;T.className="show";setTimeout(function(){T.className=""},2300)}
 function dev(id){return DEV.filter(function(d){return d[3]==id})[0]}
@@ -99,7 +105,7 @@ function draw(){
  if(st.s==0&&!st.slot)for(var u=LO;u<=HI-1;u++)s+='<rect class="sl" data-u="'+u+'" x="'+x0+'" y="'+Y(u)+'" width="'+sw+'" height="'+(2*U-2)+'" fill="#22c55e" fill-opacity=".28" stroke="#16a34a" stroke-dasharray="6 4"/>';
  if(st.slot){var on=alive();
   s+='<g class="sv" data-sv="1"><rect x="'+x0+'" y="'+sy+'" width="'+sw+'" height="'+(2*U-2)+'" rx="3" fill="#475569" stroke="#0f172a" stroke-width="2"/>';
-  if(!r){s+='<rect x="'+(x0+6)+'" y="'+(sy+6)+'" width="'+(sw-12)+'" height="'+(2*U-14)+'" fill="#1e293b"/>';for(var i=0;i<8;i++)s+='<rect x="'+(x0+150+i*44)+'" y="'+(sy+14)+'" width="38" height="58" rx="2" fill="#334155" stroke="#64748b"/>';s+=tx(x0+16,sy+34,"DELL",16,"#fff","start")+tx(x0+16,sy+54,"PowerEdge R760",11,"#cbd5e1","start")+'<circle cx="'+(x0+sw-20)+'" cy="'+(sy+16)+'" r="5" fill="'+(on?"#22c55e":"#475569")+'"/>';}
+  if(!r){s+='<rect x="'+(x0+6)+'" y="'+(sy+6)+'" width="'+(sw-12)+'" height="'+(2*U-14)+'" fill="#1e293b"/>';for(var i=0;i<8;i++)s+='<rect x="'+(x0+150+i*44)+'" y="'+(sy+14)+'" width="38" height="58" rx="2" fill="#334155" stroke="#64748b"/>';s+=tx(x0+16,sy+34,"SERVER",16,"#fff","start")+tx(x0+16,sy+54,"Rack server (simulated)",11,"#cbd5e1","start")+'<circle cx="'+(x0+sw-20)+'" cy="'+(sy+16)+'" r="5" fill="'+(on?"#22c55e":"#475569")+'"/>';}
   else{
    [0,1].forEach(function(k){var px=k?x0+456:x0,id=k?"psu2":"psu1",c=cabOf(id),good=st.on&&c&&st.fail!=feedOf(c);
     s+='<rect x="'+px+'" y="'+(sy+3)+'" width="100" height="'+(2*U-8)+'" rx="3" fill="#94a3b8" stroke="#334155"/>';
@@ -133,7 +139,7 @@ function route(c,i){var a=pos(c.a),b=pos(c.b),P,bd;
   else{P=[a,[a[0],band],[b[0],band],b];bd=[a[0],yb]}}
  return {d:rp(dd(P),7),bd:bd}}
 function bez(a,p,q,b,t){var u=1-t;return [u*u*u*a[0]+3*u*u*t*p[0]+3*u*t*t*q[0]+t*t*t*b[0],u*u*u*a[1]+3*u*u*t*p[1]+3*u*t*t*q[1]+t*t*t*b[1]]}
-function sug(c){return "R760-01 "+SN[c.a]+" > "+nm(c.b)}
+function sug(c){return "SRV-01 "+SN[c.a]+" > "+nm(c.b)}
 function openLab(i){var c=st.cab[i];st.edit=i;document.getElementById("mt").textContent=SN[c.a]+" to "+nm(c.b);var e=document.getElementById("mi");e.value=c.l||sug(c);document.getElementById("mod").style.display="flex";e.focus();e.select()}
 function closeLab(){document.getElementById("mod").style.display="none"}
 function saveLab(){var v=document.getElementById("mi").value.trim();if(v.length<6)return toast("Write a label that names both ends");st.cab[st.edit].l=v;closeLab();draw();ui()}
@@ -163,13 +169,13 @@ function need(){var c=function(k){return !!cabOf(k)};
 function next(){var iss=stageIssues(st.s);if(iss.length)return warn(iss,1);if(!need())return warn(INC[st.s],1);st.s++;st.sel=null;if(st.s==7)st.con="Storage console ready. HBAs and array are cabled; fabrics are not zoned yet.";draw();ui()}
 function autolab(){st.cab.forEach(function(c){if(!c.l)c.l=sug(c)});draw();ui()}
 function pwr(){st.on=true;var p=st.cab.filter(function(c){return c.a[0]=="p"}).map(function(c){return SN[c.a]+" OK ("+nm(c.b)+")"});
- st.con="Power button pressed...\nPOST: CPU OK, memory OK\n"+p.join("\n")+"\niDRAC link: "+(cabOf("idrac").b[0]=="m"?"management network OK":"WARNING not on management")+"\nSystem ready.";draw();ui()}
+ st.con="Power button pressed...\nPOST: CPU OK, memory OK\n"+p.join("\n")+"\nBMC link: "+(cabOf("idrac").b[0]=="m"?"management network OK":"WARNING not on management")+"\nSystem ready.";draw();ui()}
 function failf(f){st.fail=f;st.tested[f]=1;var up=alive();st.con="Feed "+f.toUpperCase()+" lost.\n"+(up?"Server stays ON on the other power supply.\nAlert: power supply redundancy lost.":"SERVER POWERED OFF. Both supplies were on the same feed!");draw();ui();if(!up)warn(MS.crash)}
 function restore(){st.fail=null;st.con+="\nFeed restored.";draw();ui()}
 function finish(){st.fin=true;st.on=true;st.fail=null;draw();ui()}
 function report(){var I=[],p=cabOf("psu1"),q=cabOf("psu2"),n1=cabOf("nic1"),n2=cabOf("nic2"),h1=cabOf("hba1"),h2=cabOf("hba2"),m=cabOf("idrac");
  if(feedOf(p)==feedOf(q))I.push("Both power supplies share one feed. Losing it takes the server down.");
- if(m.b[0]!="m")I.push("iDRAC is not on the management switch. It must be isolated on the management network.");
+ if(m.b[0]!="m")I.push("BMC is not on the management switch. It must be isolated on the management network.");
  if(n1.b[0]!="s"||n2.b[0]!="s")I.push("A NIC is on the wrong switch. Data ports belong on production switches.");
  else if(n1.b[1]==n2.b[1])I.push("Both NICs are on the same switch. One switch failure isolates the server.");
  if(h1.b[0]!="f"||h2.b[0]!="f")I.push("An HBA is not on an FC switch.");
@@ -197,7 +203,7 @@ function restoreFab(){st.ff=null;draw();sCon(st.con+"\nFabric restored. Paths: "
 function ui(){var h='<div class="hd"><h3>Mission: '+STG[st.s]+'</h3><span><button class="b g" '+(st.s==0?'disabled':'')+' onclick="prev()">← Back</button><button class="b g" '+(hist.length?'':'disabled')+' onclick="undo()">↶ Undo ('+hist.length+')</button></span></div><ol>';
  STG.forEach(function(x,i){h+='<li class="'+(i<st.s||st.fin?"dn":i==st.s?"on":"")+'">'+x+'</li>'});h+='</ol>';
  if(st.fin){var I=report(),sc=Math.max(0,100-I.length*15-mlog.length*10);
-  h+='<div class="'+(I.length?"bad":"good")+'"><b>Handover score: '+sc+'/100</b></div>'+(I.length?I.map(function(x){return '<div class="bad">'+x+'</div>'}).join(""):'<div class="good">Clean install: redundant power, separate switches, four SAN paths, labelled and tidy.</div>')+(mlog.length?'<div class="say"><b>Mistakes you made ('+mlog.length+'):</b><br>'+mlog.join('<br>')+'</div>':'')+'<button class="b" onclick="init()">Build again</button>';}
+  h+='<div class="'+(I.length?"bad":"good")+'"><b>Handover score: '+sc+'/100</b></div>'+(I.length?I.map(function(x){return '<div class="bad">'+x+'</div>'}).join(""):'<div class="good">Clean install: redundant power, separate switches, four SAN paths, labelled and tidy.</div>')+(mlog.length?'<div class="say"><b>Mistakes you made ('+mlog.length+'):</b><br>'+mlog.join('<br>')+'</div>':'')+'<div class="good"><b>🎓 Course complete! Your certificate is ready.</b></div><button class="b" onclick="showCert('+sc+')">🎓 Get my certificate</button><button class="b g" onclick="init()">Build again</button>';if(!certAuto){certAuto=true;setTimeout(function(){showCert(sc)},700)}}
  else{h+='<div class="say">'+HINT[st.s]+'</div>';var iss=stageIssues(st.s);
   iss.forEach(function(x){h+='<div class="bad"><b>Fix before continuing: '+x.t+'</b><br>'+x.f+'</div>'});
   if(st.s>=1&&st.s<=6)h+=guide();
@@ -209,9 +215,9 @@ function ui(){var h='<div class="hd"><h3>Mission: '+STG[st.s]+'</h3><span><butto
   else{h+='<button class="b g" onclick="sanLogin()">1 Check HBA logins</button><button class="b g" onclick="zone(\'a\')">2 Zone FC-A</button><button class="b g" onclick="zone(\'b\')">3 Zone FC-B</button><button class="b g" onclick="mkLun()">4 Create and mask LUN</button><button class="b g" onclick="rescan()">5 Rescan paths</button><br><button class="b g" onclick="failFab(\'a\')">Fail FC-A</button><button class="b g" onclick="failFab(\'b\')">Fail FC-B</button><button class="b g" onclick="restoreFab()">Restore fabric</button><button class="b" '+(st.lun&&st.scanned&&st.tf.a&&st.tf.b&&!st.ff?"":"disabled")+' onclick="finish()">Hand over</button><p class="mu">Fail and restore each fabric, then hand over.</p><pre>'+st.con+'</pre>';}}
  document.getElementById("ui").innerHTML=h}
 var MS={
- high:{code:"high",u:1,t:"A heavy server cannot go at the top of the rack",w:"You tried to mount the 2U server in an upper slot (U6 to U8).",i:"A loaded R760 is heavy, around 25 kg or more. Heavy gear high in the cabinet makes it top-heavy, a tipping risk when you pull the rails out, and hard to lift safely. The top of a rack is also where hot exhaust air collects, so a server there breathes the warmest air, runs hotter, and its fans run harder or it throttles.",f:"Mount heavy equipment low: use the lower half of the free space (U9 or U10), close to the storage array."},
+ high:{code:"high",u:1,t:"A heavy server cannot go at the top of the rack",w:"You tried to mount the 2U server in an upper slot (U6 to U8).",i:"A loaded rack server is heavy, around 25 kg or more. Heavy gear high in the cabinet makes it top-heavy, a tipping risk when you pull the rails out, and hard to lift safely. The top of a rack is also where hot exhaust air collects, so a server there breathes the warmest air, runs hotter, and its fans run harder or it throttles.",f:"Mount heavy equipment low: use the lower half of the free space (U9 or U10), close to the storage array."},
  samefeed:{code:"samefeed",u:1,t:"Both power supplies would share one power feed",w:"That cable would put both power supplies on the same PDU.",i:"A tripped breaker, PDU fault or UPS maintenance on that feed switches off BOTH supplies. The server loses power and the plant application on it stops. The second supply gives no protection.",f:"Plug one supply into PDU-A and the other into PDU-B, which sit on separate UPS units."},
- idracprod:{code:"idracprod",u:1,t:"iDRAC cannot go on a production switch",w:"That cable would connect the iDRAC management port to a production switch.",i:"iDRAC is remote control of the whole server (console, power, virtual media). On a production network anyone on that VLAN can try to reach it, and a plant network outage also cuts your remote access when you need it most. Security audits flag this.",f:"Connect iDRAC to the isolated management switch only."},
+ idracprod:{code:"idracprod",u:1,t:"BMC cannot go on a production switch",w:"That cable would connect the BMC management port to a production switch.",i:"BMC is remote control of the whole server (console, power, virtual media). On a production network anyone on that VLAN can try to reach it, and a plant network outage also cuts your remote access when you need it most. Security audits flag this.",f:"Connect BMC to the isolated management switch only."},
  nicmgmt:{code:"nicmgmt",u:1,t:"Data port on the management switch",w:"That cable would connect a NIC data port to the management switch.",i:"Plant application traffic lands on the management network and breaks its isolation, and the server never reaches its production VLAN. The application looks down although the server is up.",f:"Connect NIC1 and NIC2 to the production switches."},
  nicsame:{code:"nicsame",u:1,t:"Both NICs would be on the same switch",w:"That cable would put NIC1 and NIC2 on the same production switch.",i:"If that switch fails or is rebooted for an upgrade, the server loses all network access and the application goes offline. The second NIC adds no redundancy.",f:"Put NIC1 on Switch-A and NIC2 on Switch-B."},
  hbasame:{code:"hbasame",u:1,t:"Both HBAs would be on the same SAN fabric",w:"That cable would put HBA1 and HBA2 on the same FC switch.",i:"A fabric failure, switch firmware update or zoning error removes every storage path at once. The server disks vanish and the operating system or database freezes or crashes.",f:"Put HBA1 on FC switch A and HBA2 on FC switch B."},
@@ -221,8 +227,8 @@ var MS={
 };
 var INC=[
  {t:"Server not mounted yet",w:"The server is not in the rack.",i:"Nothing can be cabled or powered until the server is physically racked.",f:"Click a green slot to mount it in the lower half of the free space."},
- {t:"Power is not redundant yet",w:"Only one power supply is cabled.",i:"With a single supply, one pulled cable, PDU or supply fault shuts the server down, and the iDRAC raises a redundancy warning from day one.",f:"Connect PSU1 and PSU2 to different PDUs."},
- {t:"Server links are missing",w:"One or more iDRAC, NIC or HBA cables are not connected.",i:"No iDRAC means no remote access, no NIC means no network redundancy, and no HBA means no storage path. The server may boot but the application will not work, and someone must come back to the rack.",f:"Connect iDRAC, NIC1, NIC2, HBA1 and HBA2."},
+ {t:"Power is not redundant yet",w:"Only one power supply is cabled.",i:"With a single supply, one pulled cable, PDU or supply fault shuts the server down, and the BMC raises a redundancy warning from day one.",f:"Connect PSU1 and PSU2 to different PDUs."},
+ {t:"Server links are missing",w:"One or more BMC, NIC or HBA cables are not connected.",i:"No BMC means no remote access, no NIC means no network redundancy, and no HBA means no storage path. The server may boot but the application will not work, and someone must come back to the rack.",f:"Connect BMC, NIC1, NIC2, HBA1 and HBA2."},
  {t:"Storage array links are missing",w:"The array does not have all four controller links.",i:"With fewer links the array has less redundancy and fewer paths. A single cable or controller fault can then take storage down.",f:"Connect all four controller ports, two per controller across both fabrics."},
  {t:"Unlabelled cables",w:"Some cables have no label.",i:"During a night-time repair, technicians must guess which cable to pull. Pulling the wrong one can take down another system.",f:"Label every cable, or use Auto-label all."},
  {t:"Open gaps in the rack front",w:"Some empty rack units have no blanking panel.",i:"Hot exhaust air flows back to the front intake through every open gap. Inlet temperature rises, fans spin faster, and the server may throttle or shut down from overheating.",f:"Fit a panel in every orange open slot."}];
@@ -247,14 +253,14 @@ function stageIssues(s){var o=[];
 var PI={
  psu1:{t:"PSU1: power supply 1",w:"Hot-swap power supply at the left of the rear panel, with a C14 power inlet.",c:"A PDU-A outlet (feed A, backed by UPS-A).",x:"If both supplies share one feed, a single breaker or UPS fault switches the server off."},
  psu2:{t:"PSU2: power supply 2",w:"Hot-swap power supply at the right of the rear panel, with a C14 power inlet.",c:"A PDU-B outlet (feed B, backed by UPS-B).",x:"If both supplies share one feed, a single breaker or UPS fault switches the server off."},
- idrac:{t:"iDRAC dedicated port",w:"RJ45 port of the iDRAC9 controller: remote console, power control, virtual media and hardware alerts, even when the OS is down.",c:"The management switch only (out-of-band network).",x:"On a production switch it exposes remote control of the server, and you lose remote access during a plant network outage."},
+ idrac:{t:"BMC dedicated port",w:"RJ45 port of the BMC (Baseboard Management Controller): remote console, power control, virtual media and hardware alerts, even when the OS is down.",c:"The management switch only (out-of-band network).",x:"On a production switch it exposes remote control of the server, and you lose remote access during a plant network outage."},
  nic1:{t:"NIC1: network card port 1",w:"First data port of the OCP NIC 3.0 card. Carries application and plant traffic.",c:"Production Switch-A.",x:"Both NICs on one switch, or on the management switch, removes redundancy or isolation."},
  nic2:{t:"NIC2: network card port 2",w:"Second data port of the OCP NIC 3.0 card. Teamed with NIC1 for redundancy.",c:"Production Switch-B.",x:"Both NICs on one switch, or on the management switch, removes redundancy or isolation."},
  hba1:{t:"HBA1: Fibre Channel port 1",w:"Port 1 of the FC host bus adapter in PCIe slot 1, using an LC fibre cable to the SAN.",c:"FC switch A (fabric A).",x:"Both HBAs on one fabric means one switch event removes every storage path."},
  hba2:{t:"HBA2: Fibre Channel port 2",w:"Port 2 of the FC host bus adapter in PCIe slot 1, using an LC fibre cable to the SAN.",c:"FC switch B (fabric B).",x:"Both HBAs on one fabric means one switch event removes every storage path."},
  pa:{t:"PDU-A outlet",w:"C13 outlet on the left PDU. Feed A, backed by UPS-A.",c:"PSU1 of the server.",x:"Never plug both power supplies of a server into the same PDU."},
  pb:{t:"PDU-B outlet",w:"C13 outlet on the right PDU. Feed B, backed by UPS-B.",c:"PSU2 of the server.",x:"Never plug both power supplies of a server into the same PDU."},
- mg:{t:"Management switch port",w:"Port on the out-of-band management switch, isolated from production.",c:"iDRAC and other management ports only.",x:"Production data traffic here breaks the management isolation."},
+ mg:{t:"Management switch port",w:"Port on the out-of-band management switch, isolated from production.",c:"BMC and other management ports only.",x:"Production data traffic here breaks the management isolation."},
  sa:{t:"Switch-A production port",w:"Port on production switch A (plant and application network).",c:"NIC1 of the server.",x:"If NIC2 also lands here, one switch failure isolates the server."},
  sb:{t:"Switch-B production port",w:"Port on production switch B (plant and application network).",c:"NIC2 of the server.",x:"If NIC1 also lands here, one switch failure isolates the server."},
  fa:{t:"FC switch A port (fabric A)",w:"Fibre Channel port on SAN fabric A.",c:"HBA1 and one port of each array controller.",x:"Putting both HBAs or both ports of a controller on one fabric loses redundancy."},
@@ -281,8 +287,33 @@ function prev(){if(st.s<1)return;st.sel=null;st.s--;if(st.s<5)st.pan=[];if(st.s<
 (function(){var s=document.getElementById("sv"),h0=s.onclick;s.onclick=function(e){var b=JSON.stringify(st),k=key();h0(e);if(key()!=k)hist.push(b)}})();
 document.addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&e.key=="z"){e.preventDefault();undo()}});
 function restartSim(){if(!st.s&&!st.cab.length&&!st.slot||confirm("Restart the simulator from the beginning? Your current rack and score will be cleared.")){init()}return false}
-window.addEventListener("pageshow",function(e){if(e.persisted)init()});
-init();
+var CERT={},certAuto=false;
+function stored(){try{return JSON.parse(localStorage.getItem("ia_cmp3_cert"))}catch(e){return null}}
+function okAccess(){var q=location.search;if(/academy=done/.test(q)||(/cert=1/.test(q)&&stored()))return true;try{return(+localStorage.getItem("ia_cmp3_unlocked")||0)>=12}catch(e){return false}}
+function today(){return new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}
+function newId(){return"CE-"+new Date().toISOString().slice(0,10).replace(/-/g,"")+"-"+Math.random().toString(36).slice(2,6).toUpperCase()}
+function showCert(sc,c){CERT={score:sc,id:c?c.id:newId(),date:c?c.date:today()};var p=stored();document.getElementById("cn").value=(c?c.name:p&&p.name)||"";document.getElementById("cm").style.display="flex";drawCert()}
+function closeCert(){document.getElementById("cm").style.display="none"}
+function drawCert(){var cv=document.getElementById("cv"),x=cv.getContext("2d"),W=1200,H=850,n=document.getElementById("cn").value.trim();
+ x.fillStyle="#fffdf6";x.fillRect(0,0,W,H);x.strokeStyle="#1d3a8a";x.lineWidth=14;x.strokeRect(24,24,W-48,H-48);x.strokeStyle="#c9a227";x.lineWidth=4;x.strokeRect(48,48,W-96,H-96);
+ x.fillStyle="#c9a227";[[48,48],[W-48,48],[48,H-48],[W-48,H-48]].forEach(function(p){x.save();x.translate(p[0],p[1]);x.rotate(Math.PI/4);x.fillRect(-10,-10,20,20);x.restore()});
+ x.textAlign="center";x.fillStyle="#1d3a8a";x.font="bold 30px Georgia,serif";x.fillText("SERVER ONBOARDING ACADEMY",W/2,135);
+ x.fillStyle="#c9a227";x.font="bold 66px Georgia,serif";x.fillText("Certificate of Completion",W/2,230);
+ x.strokeStyle="#c9a227";x.lineWidth=3;x.beginPath();x.moveTo(380,262);x.lineTo(820,262);x.stroke();
+ x.fillStyle="#475569";x.font="italic 28px Georgia,serif";x.fillText("This is to certify that",W/2,325);
+ var f=72,nm=n||"Your Name";x.font="bold "+f+"px Georgia,serif";while(x.measureText(nm).width>900&&f>30){f-=4;x.font="bold "+f+"px Georgia,serif"}
+ x.fillStyle=n?"#0f172a":"#94a3b8";x.fillText(nm,W/2,425);x.strokeStyle="#94a3b8";x.lineWidth=2;x.beginPath();x.moveTo(250,448);x.lineTo(950,448);x.stroke();
+ x.fillStyle="#475569";x.font="italic 28px Georgia,serif";x.fillText("has successfully completed the",W/2,505);
+ x.fillStyle="#1d3a8a";x.font="bold 48px Georgia,serif";x.fillText("Compute Engineer’s Basic Training",W/2,575);
+ x.fillStyle="#475569";x.font="24px Georgia,serif";x.fillText("12 training levels (B0 to B11) and the Rack and Stack simulation",W/2,625);x.fillText("Handover score: "+CERT.score+" / 100",W/2,665);
+ x.strokeStyle="#94a3b8";x.lineWidth=2;x.beginPath();x.moveTo(150,770);x.lineTo(430,770);x.moveTo(770,770);x.lineTo(1050,770);x.stroke();
+ x.fillStyle="#0f172a";x.font="24px Georgia,serif";x.fillText(CERT.date,290,755);x.fillText(CERT.id,910,755);x.fillStyle="#475569";x.font="italic 20px Georgia,serif";x.fillText("Date",290,800);x.fillText("Certificate ID",910,800);
+ x.fillStyle="#c9a227";x.beginPath();x.arc(W/2,745,62,0,Math.PI*2);x.fill();x.strokeStyle="#fff";x.lineWidth=3;x.beginPath();x.arc(W/2,745,52,0,Math.PI*2);x.stroke();x.fillStyle="#fff";x.font="bold 56px Georgia,serif";x.fillText("★",W/2,765);
+ if(n){try{localStorage.setItem("ia_cmp3_cert",JSON.stringify({name:n,score:CERT.score,date:CERT.date,id:CERT.id}))}catch(e){}}}
+function dlCert(){if(!document.getElementById("cn").value.trim())return toast("Enter your name first");drawCert();document.getElementById("cv").toBlob(function(b){var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="Compute-Engineer-Basic-Training-Certificate.png";document.body.appendChild(a);a.click();a.remove()})}
+window.addEventListener("pageshow",function(e){if(e.persisted&&okAccess())init()});
+if(okAccess()){init();var c0=/cert=1/.test(location.search)?stored():null;if(c0)showCert(c0.score,c0)}
+else document.querySelector("main").innerHTML='<div class="card"><h1>🔒 The simulation opens after the training</h1><p>Finish all 12 training levels (B0 to B11) first. Then the final mission unlocks.</p><a class="b" href="./index.html">← Back to the Academy</a></div>';
 </script>
 </body>
 </html>
